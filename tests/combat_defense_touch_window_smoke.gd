@@ -223,6 +223,28 @@ func _run() -> void:
 		], 1.0)
 		var allowed: Dictionary = arena.get("_defense_allowed_ids")
 		_check(allowed.size() == 1 and allowed.has("defense_allowed"), "arena accepts only nonempty dictionary option IDs")
+		# The arena must validate the same six slots as the HUD, not stringify
+		# arbitrary Variants or accept a defense absent from the visible hand.
+		arena.call("_configure_defense_options", [
+			{"id": null}, {"id": 42}, {"id": ["fake"]}, {"id": "   "},
+			{"id": "42"}, {"id": "defense_allowed"}, {"id": "hidden_seventh"}
+		], 1.0)
+		allowed = arena.get("_defense_allowed_ids")
+		_check(allowed.size() == 2 and allowed.has("42") and allowed.has("defense_allowed"), "arena allowlist matches valid visible slots")
+		for invalid_choice in [null, 42, ["fake"], "   ", "hidden_seventh"]:
+			arena.call("_on_v2_defense_selected", invalid_choice)
+			_check(str(arena.get("_selected_defense")) == "" and bool(arena.get("_defense_window_open")), "non-string or hidden defense cannot commit")
+		for invalid_window in [0.0, -1.0, NAN, INF, -INF]:
+			arena.call("_configure_defense_options", [{"id": "defense_allowed"}], invalid_window)
+			_check(arena.get("_defense_allowed_ids").is_empty(), "invalid arena deadline clears allowlist")
+			arena.call("_on_v2_defense_selected", "defense_allowed")
+			_check(str(arena.get("_selected_defense")) == "", "invalid deadline cannot commit a defense")
+		arena.call("_configure_defense_options", [{"id": "defense_allowed"}], 1.0)
+		for invalid_elapsed in [-1.0, NAN, INF, -INF]:
+			arena.set("_defense_elapsed", invalid_elapsed)
+			arena.call("_on_v2_defense_selected", "defense_allowed")
+			_check(str(arena.get("_selected_defense")) == "", "invalid elapsed time cannot commit a defense")
+		arena.set("_defense_elapsed", 0.2)
 		arena.call("_on_v2_defense_selected", "forged_option")
 		_check(str(arena.get("_selected_defense")) == "" and bool(arena.get("_defense_window_open")), "forged defense signal is rejected without closing reaction")
 		arena.call("_on_v2_defense_selected", "")
