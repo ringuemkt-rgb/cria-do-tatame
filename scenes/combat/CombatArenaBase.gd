@@ -311,22 +311,35 @@ func _run_davi_turn() -> void:
 func _configure_defense_options(options: Array, window: float) -> void:
 	# SignalBus is shared: only IDs offered by this specific reaction may commit.
 	_defense_allowed_ids.clear()
-	_defense_window_duration = window
-	for option_value in options:
+	_defense_window_duration = window if is_finite(window) and window > 0.0 else 0.0
+	if _defense_window_duration <= 0.0:
+		return
+	# Match the six visible HUD slots without compacting or coercing IDs.
+	for index in range(mini(options.size(), 6)):
+		var option_value: Variant = options[index]
 		if typeof(option_value) != TYPE_DICTIONARY:
 			continue
-		var defense_id := str(option_value.get("id", ""))
-		if defense_id != "":
+		var raw_id: Variant = option_value.get("id", "")
+		if typeof(raw_id) != TYPE_STRING:
+			continue
+		var defense_id: String = raw_id
+		if not defense_id.strip_edges().is_empty():
 			_defense_allowed_ids[defense_id] = true
 
 func _await_player_defense(attack_id: String, attack_name: String, options: Array) -> Dictionary:
 	if options.is_empty() or not has_node("CombatDeckHUD"):
+		return {}
+	if not is_finite(defense_window_seconds) or defense_window_seconds <= 0.0:
 		return {}
 	_defense_window_open = true
 	_selected_defense = ""
 	_defense_elapsed = 0.0
 	var window := maxf(0.15, defense_window_seconds)
 	_configure_defense_options(options, window)
+	if _defense_allowed_ids.is_empty():
+		_defense_window_open = false
+		_defense_window_duration = 0.0
+		return {}
 	var payload := {
 		"attack_id": attack_id,
 		"attack_name": attack_name,
@@ -363,7 +376,10 @@ func _await_player_defense(attack_id: String, attack_name: String, options: Arra
 
 	var selected_option: Dictionary = {}
 	for option_value in options:
-		if typeof(option_value) == TYPE_DICTIONARY and str(option_value.get("id", "")) == selected:
+		if typeof(option_value) != TYPE_DICTIONARY:
+			continue
+		var raw_id: Variant = option_value.get("id", "")
+		if typeof(raw_id) == TYPE_STRING and raw_id == selected:
 			selected_option = option_value
 			break
 	var commit_frame := float(selected_option.get("commit_frame", 0.0))
@@ -503,15 +519,21 @@ func _on_v2_hand_changed(_hand: Array) -> void:
 		_refresh_v2_panel()
 
 func _on_v2_card_selected(technique_id) -> void:
+	if typeof(technique_id) != TYPE_STRING:
+		return
 	if CombatManager.is_running and not _defense_window_open:
-		_execute_player_action(str(technique_id))
+		_execute_player_action(technique_id)
 
 func _on_v2_defense_selected(technique_id) -> void:
-	var defense_id := str(technique_id)
+	if typeof(technique_id) != TYPE_STRING:
+		return
+	var defense_id: String = technique_id
 	if not CombatManager.is_running or not _defense_window_open or _selected_defense != "":
 		return
 	# Ignore forged/stale signals and choices received after the deadline.
-	if _defense_elapsed >= _defense_window_duration or not _defense_allowed_ids.has(defense_id):
+	if not is_finite(_defense_elapsed) or _defense_elapsed < 0.0:
+		return
+	if _defense_window_duration <= 0.0 or _defense_elapsed >= _defense_window_duration or not _defense_allowed_ids.has(defense_id):
 		return
 	_selected_defense = defense_id
 	_defense_window_open = false
