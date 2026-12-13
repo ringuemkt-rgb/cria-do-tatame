@@ -137,6 +137,34 @@ Requer o executável Godot da versão indicada em `validation.json`; não é APK
 nem release final. O workflow **Cria Runtime Audit** também publica esse artefato.
 Revisão visual e teste Android físico continuam pendentes.
 
+### Web mobile — candidato de playtest (Godot 4.3)
+
+O contrato supremo inclui `web` como plataforma-alvo. Este preset usa o
+mesmo projeto Godot, renderer Compatibility (WebGL 2.0), exportação sem
+threads e sem backend obrigatório. Não é um segundo jogo ou release.
+
+Com Godot 4.3 Standard e os templates de exportação da mesma versão:
+
+```bash
+python tools/build/build_web_playtest.py --godot /caminho/para/godot
+python -m http.server 8000 --bind 127.0.0.1 --directory reports/build/web-playtest/site
+```
+
+Abra http://127.0.0.1:8000 no navegador da máquina que exportou. O relatório
+`reports/build/web-playtest/validation.json` registra SHA-256, tamanho,
+commit e checks. O workflow **Web Mobile Playtest** publica somente
+evidências de QA; não hospeda nem distribui os arquivos do jogo.
+
+O teste headless do PCK exportado não prova funcionamento no navegador.
+Antes de publicar: validar WebGL 2.0, carregamento, áudio após gesto,
+touch em landscape e portrait, fluxo Menu → Terreiro → combate →
+resultado → semana/save → reload, persistência do navegador (IndexedDB),
+desempenho no celular físico, licenças dos assets e aprovação humana.
+Hospedagem HTTPS é etapa posterior aos gates; não há link público de jogo
+certificado. Rollback: reverter o lote Web; saves e autoloads não mudam.
+
+Referência técnica: [Godot 4.3 — Exporting for the Web](https://docs.godotengine.org/en/4.3/tutorials/export/exporting_for_web.html).
+
 ### Android no Windows
 
 ```powershell
